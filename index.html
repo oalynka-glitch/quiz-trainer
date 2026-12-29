@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Тренажер з анатомії</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; line-height: 1.5; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 20px; margin-top: 16px; }
+    .opt { display: block; width: 100%; text-align: left; padding: 10px 14px; margin: 8px 0; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; }
+    .opt.ok { background: #e6f7ec; border-color: #2e8b57; }
+    .opt.bad { background: #fdecec; border-color: #c0392b; }
+    .bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    button.primary { padding: 10px 16px; border-radius: 8px; border: 0; background: #222; color: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Тренажер з анатомії</h1>
+  <div class="bar">
+    <label><input type="file" id="fileInput" accept=".json" /> Завантажити questions.json</label>
+    <span id="stats">Питання: 0 | Правильно: 0</span>
+  </div>
+
+  <div class="card" id="quiz"></div>
+
+  <script>
+    // Правильна відповідь у вашій базі — перша (індекс 0)
+    let questions = [
+      {
+        topic: "Анатомічна номенклатура",
+        question: "Яким терміном анатомічної номенклатури називається «нижній»?",
+        options: ["Inferior", "Superior", "Cranialis", "Internus", "Distalis"],
+        correct: 0
+      }
+    ];
+
+    let index = 0;
+    let score = 0;
+    let answered = false;
+
+    function shuffleOptions(q) {
+      const correctText = q.options[q.correct ?? 0];
+      const items = q.options.map((text, i) => ({ text, isCorrect: i === (q.correct ?? 0) }));
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      return { ...q, shuffled: items, correctText };
+    }
+
+    let current = null;
+
+    function render() {
+      const q = questions[index];
+      current = shuffleOptions(q);
+      answered = false;
+      document.getElementById("stats").textContent = `Питання: ${index + 1}/${questions.length} | Правильно: ${score}`;
+
+      const box = document.getElementById("quiz");
+      box.innerHTML = `
+        <div style="color:#666;font-size:14px">${q.topic || "Загальне"}</div>
+        <h3>${index + 1}. ${q.question}</h3>
+        <div id="opts"></div>
+        <div style="margin-top:14px">
+          <button class="primary" id="nextBtn">Далі</button>
+        </div>
+      `;
+
+      const opts = document.getElementById("opts");
+      current.shuffled.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.className = "opt";
+        btn.textContent = item.text;
+        btn.onclick = () => {
+          if (answered) return;
+          answered = true;
+          if (item.isCorrect) {
+            btn.classList.add("ok");
+            score++;
+          } else {
+            btn.classList.add("bad");
+          }
+          [...opts.children].forEach((b, idx) => {
+            if (current.shuffled[idx].isCorrect) b.classList.add("ok");
+          });
+          document.getElementById("stats").textContent = `Питання: ${index + 1}/${questions.length} | Правильно: ${score}`;
+        };
+        opts.appendChild(btn);
+      });
+
+      document.getElementById("nextBtn").onclick = () => {
+        index = (index + 1) % questions.length;
+        render();
+      };
+    }
+
+    document.getElementById("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (Array.isArray(data) && data.length) {
+        questions = data;
+        index = 0;
+        score = 0;
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
